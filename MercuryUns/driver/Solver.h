@@ -104,6 +104,8 @@ private:
     struct Rhs { std::vector<double> dU[2]; std::vector<double> E; };
     void prepare(State &s);                      // halo exchange + derived fields
     double local_dt() const;
+    bool induction_dirichlet_(uns::Id e) const;  // EMF imposed in the implicit induction solve (inflow; wall edges without resistivity)
+    bool res_on_ = false;                        // Mercury interior resistivity active
     void rhs(State &s, Rhs &r, bool with_emf = true); // requires prepare(s); with_emf=false: fluid + sources only
     void advance(const State &base, const Rhs &r, double dt, State &out);
     void enforce_floors(State &s) const;

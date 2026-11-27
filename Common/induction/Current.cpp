@@ -6,7 +6,7 @@ namespace mhd
 {
 using namespace uns;
 
-void cell_current(const LocalMesh &lm, const Geometry &geo, const double *B, double *J)
+void cell_current(const LocalMesh &lm, const Geometry &geo, const double *B, double *J, bool cross_material)
 {
     const CellComplex &cx = lm.mesh.cx;
     std::fill(J, J + 3 * static_cast<std::size_t>(cx.n_cells()), 0.0);
@@ -21,7 +21,8 @@ void cell_current(const LocalMesh &lm, const Geometry &geo, const double *B, dou
             if (cx.f2c.count(f) == 2)
             {
                 const Id o = cx.f2c.idx[cx.f2c.begin(f)] == c ? cx.f2c.idx[cx.f2c.begin(f) + 1] : cx.f2c.idx[cx.f2c.begin(f)];
-                bf = 0.5 * (bc + Vec3(B[3 * o], B[3 * o + 1], B[3 * o + 2]));
+                if (cross_material || cx.cell_material[c] == cx.cell_material[o])
+                    bf = 0.5 * (bc + Vec3(B[3 * o], B[3 * o + 1], B[3 * o + 2]));
             }
             sum += cross(static_cast<double>(cx.c2f.sgn[k]) * geo.face_area[f], bf);
         }

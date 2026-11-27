@@ -179,7 +179,8 @@ void ImplicitInduction::apply_F(const double *phi, double *out)
                 if (cx.f2c.count(f) == 2)
                 {
                     const Id o = cx.f2c.idx[cx.f2c.begin(f)] == c ? cx.f2c.idx[cx.f2c.begin(f) + 1] : cx.f2c.idx[cx.f2c.begin(f)];
-                    bf = 0.5 * (bc + Vec3(bcell_[3 * o], bcell_[3 * o + 1], bcell_[3 * o + 2]));
+                    if (resistive_ || cx.cell_material[o] == kFluid)
+                        bf = 0.5 * (bc + Vec3(bcell_[3 * o], bcell_[3 * o + 1], bcell_[3 * o + 2]));
                 }
                 sum += cross(static_cast<double>(cx.c2f.sgn[k]) * geo_.face_area[f], bf);
             }

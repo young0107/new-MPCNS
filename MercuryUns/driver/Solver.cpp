@@ -38,6 +38,7 @@ Solver::Solver(MPI_Comm comm, const LocalMesh &lm, const Config &cfg)
       bc_(BoundaryInfo::build(lm, geo_, cfg)), stencil_(lm, geo_, bc_), active_(active_faces(lm.mesh.cx))
 {
     MPI_Comm_rank(comm, &rank_);
+    res_on_ = cfg.resistive && cfg.sc.inver_Rem > 0;
     stencil_.set_rel_limit(cfg.recon_rel_limit);
     fs_[0] = {cfg.fsH.rho, cfg.u_inf.x, cfg.u_inf.y, cfg.u_inf.z, cfg.fsH.p};
     fs_[1] = {cfg.fsNa.rho, cfg.u_Na().x, cfg.u_Na().y, cfg.u_Na().z, cfg.fsNa.p};
@@ -120,8 +121,19 @@ void Solver::prepare(State &s)
         for (int a = 0; a < 3; ++a) uplus_[3 * c + a] = up[a];
     }
     for (Id f = 0; f < cx.n_faces(); ++f) PhiTot_[f] = s.Phi[f] + PhiAdd_[f];
-    cell_current(lm_, geo_, Bind_.data(), J_.data());
+    cell_current(lm_, geo_, Bind_.data(), J_.data(), res_on_);
     if (cfg_.ambipolar) electron_pressure_gradient(lm_, geo_, W_[0].data(), W_[1].data(), dpe_.data());
+}
+
+// Edges whose EMF is imposed in the implicit induction solve (E = E_expl there): the inflow edges (solar-wind field) and, without the
+// resistive interior, the planet-surface wall edges (perfect conductor, E_t = 0).  Leaving the wall edges free would let the implicit
+// Hall EMF of the first fluid layer act on them; with E = 0 everywhere in the solid nothing balances it, the top solid layer then
+// accumulates flux every step and feeds back into J of the fluid cells (wall faces average the solid cell field).  With the resistive
+// interior on, the wall edges stay unknowns: their EMF is eta J + Hall, balanced by the diffusion in the solid.
+bool Solver::induction_dirichlet_(Id e) const
+{
+    const int m = bc_.edge_mode[e];
+    return m == 2 || (m == 1 && !res_on_);
 }
 
 double Solver::local_dt() const
@@ -259,7 +271,7 @@ double Solver::step_first_order(double dt_max)
             if (cx.cell_material[c] == kFluid) ne[c] = cfg_.sc.numinfo(W_[0][5 * static_cast<std::size_t>(c)], W_[1][5 * static_cast<std::size_t>(c)]).ne_eff;
         ind_.set_frozen_state(Btot_.data(), ne.data());
         std::vector<char> dir(cx.n_edges(), 0);
-        for (Id e = 0; e < cx.n_edges(); ++e) dir[e] = bc_.edge_mode[e] == 2;
+        for (Id e = 0; e < cx.n_edges(); ++e) dir[e] = induction_dirichlet_(e);
         double res = 0;
         cg_total_ += ind_.solve(s_.Phi.data(), r0_.E.data(), dir, gdt, E.data(), &res);
         ind_res_max_ = std::max(ind_res_max_, res);
@@ -450,7 +462,7 @@ double Solver::step_pseudo()
             if (cx.cell_material[c] == kFluid) ne[c] = cfg_.sc.numinfo(W_[0][5 * static_cast<std::size_t>(c)], W_[1][5 * static_cast<std::size_t>(c)]).ne_eff;
         ind_.set_frozen_state(Btot_.data(), ne.data());
         std::vector<char> dir(cx.n_edges(), 0);
-        for (Id e = 0; e < cx.n_edges(); ++e) dir[e] = bc_.edge_mode[e] == 2;
+        for (Id e = 0; e < cx.n_edges(); ++e) dir[e] = induction_dirichlet_(e);
         double res = 0;
         std::vector<double> Eexp = r0_.E;
         if (ind_.has_ideal())
@@ -540,7 +552,7 @@ double Solver::b_smooth(double dt, const std::vector<double> *gF)
             if (cx.cell_material[c] == kFluid) ne[c] = cfg_.sc.numinfo(W_[0][5 * static_cast<std::size_t>(c)], W_[1][5 * static_cast<std::size_t>(c)]).ne_eff;
         ind_.set_frozen_state(Btot_.data(), ne.data());
         std::vector<char> dir(cx.n_edges(), 0);
-        for (Id e = 0; e < cx.n_edges(); ++e) dir[e] = bc_.edge_mode[e] == 2;
+        for (Id e = 0; e < cx.n_edges(); ++e) dir[e] = induction_dirichlet_(e);
         double res = 0;
         cg_total_ += ind_.solve(s_.Phi.data(), r0_.E.data(), dir, dt, E.data(), &res);
     }

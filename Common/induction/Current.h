@@ -10,5 +10,6 @@
 namespace mhd
 {
 // B: 3 per local cell; J (3 per local cell) is computed for the owned cells and zero elsewhere.
-void cell_current(const uns::LocalMesh &lm, const uns::Geometry &geo, const double *B, double *J);
+// cross_material=false keeps the face value one-sided across a fluid/solid interface (perfect-conductor wall, B_solid frozen at 0).
+void cell_current(const uns::LocalMesh &lm, const uns::Geometry &geo, const double *B, double *J, bool cross_material = true);
 } // namespace mhd

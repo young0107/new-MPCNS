@@ -144,8 +144,9 @@ std::vector<double> transfer_B(const Mesh &coarse, const Geometry &cg, const std
 {
     const CellComplex &cx = coarse.cx, &fx = rr.fine.cx;
     const std::vector<Vec3> b = reconstruct_cell_vector(coarse, cg, coarse_flux);
-    double flux_scale = 1e-300;
+    double flux_scale = 1e-300, b_scale = 1e-300;
     for (double v : coarse_flux) flux_scale = std::max(flux_scale, std::abs(v));
+    for (const Vec3 &v : b) b_scale = std::max(b_scale, norm(v));
     std::vector<double> phi(fx.n_faces(), 0.0);
 
     // faces lying on coarse faces: group the tiles per coarse face
@@ -159,6 +160,17 @@ std::vector<double> transfer_B(const Mesh &coarse, const Geometry &cg, const std
     for (Id F = 0; F < cx.n_faces(); ++F)
     {
         if (tiles[F].empty()) continue;
+        // Perfect-conductor fluid/solid wall (zero flux on F and frozen zero field in the solid cell):
+        // keep every fine tile at exact zero instead of projecting the tangential fluid field onto curved fine normals.
+        if (cx.f2c.count(F) == 2 && std::abs(coarse_flux[F]) <= 1e-15 * flux_scale)
+        {
+            const Id c0 = cx.f2c.idx[cx.f2c.begin(F)], c1 = cx.f2c.idx[cx.f2c.begin(F) + 1];
+            if (cx.cell_material[c0] != cx.cell_material[c1])
+            {
+                const Id cs = cx.cell_material[c0] == kSolid ? c0 : c1;
+                if (norm(b[cs]) <= 1e-15 * b_scale) continue;
+            }
+        }
         Vec3 bf;
         int nb = 0;
         for (auto k = cx.f2c.begin(F); k < cx.f2c.end(F); ++k) { bf += b[cx.f2c.idx[k]]; ++nb; }

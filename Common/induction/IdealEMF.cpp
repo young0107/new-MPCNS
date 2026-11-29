@@ -45,7 +45,9 @@ void add_ideal_emf(const LocalMesh &lm, const Geometry &geo, const IdealInputs &
         {
             Id L = cx.f2c.idx[cx.f2c.begin(f)], R = cx.f2c.idx[cx.f2c.begin(f) + 1];
             if (cx.f2c.sgn[cx.f2c.begin(f)] < 0) std::swap(L, R); // n points from L (outward there) to R
-            const double a = std::max(std::abs(dot(vec3(in.u_cell, L), n)), std::abs(dot(vec3(in.u_cell, R), n)));
+            const double cwL = in.c_wave_cell ? in.c_wave_cell[L] : 0.0;
+            const double cwR = in.c_wave_cell ? in.c_wave_cell[R] : 0.0;
+            const double a = std::max(std::abs(dot(vec3(in.u_cell, L), n)) + cwL, std::abs(dot(vec3(in.u_cell, R), n)) + cwR);
             F = 0.5 * (flux(L) + flux(R)) - (0.5 * a) * (vec3(in.B_cell_ind, R) - vec3(in.B_cell_ind, L));
         }
         else

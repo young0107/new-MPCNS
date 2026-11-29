@@ -169,6 +169,20 @@ void Solver::rhs(State &s, Rhs &r, bool with_emf)
     in.B_cell_ind = Bind_.data();
     in.phi_tot = PhiTot_.data();
     in.phi_ind = s.Phi.data();
+    std::vector<double> cwave;
+    if (cfg_.ideal_va > 0.0 && cfg_.sc.inver_MA2 > 0.0)
+    {
+        cwave.assign(cx.n_cells(), 0.0);
+        for (Id c = 0; c < cx.n_cells(); ++c)
+        {
+            if (cx.cell_material[c] == kSolid) continue;
+            const std::size_t i = c;
+            const double rho_tot = std::max(W_[0][5 * i] + W_[1][5 * i], cfg_.rho_floor_dt);
+            const double b2 = Btot_[3 * i] * Btot_[3 * i] + Btot_[3 * i + 1] * Btot_[3 * i + 1] + Btot_[3 * i + 2] * Btot_[3 * i + 2];
+            cwave[c] = cfg_.ideal_va * std::sqrt(cfg_.sc.inver_MA2 * b2 / rho_tot);
+        }
+        in.c_wave_cell = cwave.data();
+    }
     add_ideal_emf(lm_, geo_, in, cfg_.ideal, r.E.data());
     if (cfg_.ambipolar) amb_.add(cfg_, W_[0].data(), W_[1].data(), r.E.data());
     const Vec3 E_inf = -1.0 * cross(cfg_.u_inf, cfg_.B_imf);

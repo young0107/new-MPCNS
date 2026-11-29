@@ -40,6 +40,7 @@ Config Config::from_params(const uns::Params &p)
     c.res_rtol = p.get_double("resistive_rtol", c.res_rtol);
     c.res_max_it = p.get_int("resistive_max_it", c.res_max_it);
     c.ideal.cuct = p.get_double("cuct", c.ideal.cuct);
+    c.ideal_va = p.get_double("ideal_va", c.time_order == 1 ? 0.5 : 0.0);
     c.steady = p.get_bool("steady", false);
     c.steady_tol = p.get_double("steady_tol", 0.0);
     c.lts_solid_dt = p.get_double("lts_solid_dt", c.lts_solid_dt);

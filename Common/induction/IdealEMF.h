@@ -32,8 +32,9 @@ struct IdealInputs
     const double *u_cell = nullptr;     // 3 per local cell (owned + ghost, current)
     const double *B_cell_tot = nullptr; // 3 per local cell
     const double *B_cell_ind = nullptr; // 3 per local cell
-    const double *phi_tot = nullptr;    // per local face: total flux, canonical orientation
-    const double *phi_ind = nullptr;    // per local face: evolved (induced) flux
+    const double *phi_tot = nullptr;     // per local face: total flux, canonical orientation
+    const double *phi_ind = nullptr;     // per local face: evolved (induced) flux
+    const double *c_wave_cell = nullptr; // optional per-cell MHD wave speed (e.g. alpha * v_A) added to face Rusanov speed a
 };
 
 // Adds the ideal EMF of every owned edge to E (call between EdgeEMF::begin and finish).

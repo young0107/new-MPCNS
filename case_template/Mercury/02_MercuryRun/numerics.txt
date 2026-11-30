@@ -7,7 +7,7 @@ int    time_order         1            // 1: forward Euler + semi-implicit induc
 bool   second_order       0            // 0 = first order (robust); 1 = limited linear reconstruction (MUSCL)
 double recon_rel_limit    0.25         // positivity limiter of the 2nd-order reconstruction (rho, p within +-25 % of the cell mean); 0 = off
 double cuct               0.5          // strength of the UCT part of the ideal EMF
-double ideal_va           0.5          // Alfvén wave-speed weight in the IdealEMF face Rusanov flux (stabilises low-beta time_order = 1)
+double ideal_va           0.5          // Alfvén wave-speed weight in IdealEMF face Rusanov & UCT speeds (stabilises low-beta time_order = 1)
 
 //--- semi-implicit induction (GMRES, warm-started)
 double induction_rtol     1e-4

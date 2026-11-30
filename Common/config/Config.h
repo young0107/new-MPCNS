@@ -43,7 +43,7 @@ struct Config
     int res_max_it = 200;
     bool lorentz_force = true;      // J x B and induce source terms in the momentum/energy equations
     IdealParams ideal;              // UCT strength of the ideal EMF
-    double ideal_va = 0.0;          // Alfvén wave-speed weight in the IdealEMF face Rusanov flux (stabilises low-beta forward Euler)
+    double ideal_va = 0.0;          // Alfvén wave-speed weight in IdealEMF face Rusanov and UCT speeds (stabilises low-beta forward Euler)
 
     // ---- steady-state (pseudo-time) mode: local time stepping and optional multigrid (docs/Multigrid.md)
     bool steady = false;            // every cell advances with its own CFL step; B by B -= d1(dt_e E) with dt_e = min over the cells at the edge

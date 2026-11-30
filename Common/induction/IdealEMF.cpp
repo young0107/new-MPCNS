@@ -84,11 +84,13 @@ void add_ideal_emf(const LocalMesh &lm, const Geometry &geo, const IdealInputs &
             m[i] = nv > 0 ? (1.0 / nv) * v : Vec3();
             nrm[i] = (1.0 / geo.face_area_mag[f]) * geo.face_area[f];
         }
-        // transverse speeds: max over the cells at the edge of |u . m_f|
+        // transverse speeds: max over the cells at the edge of |u . m_f| (+ optional MHD wave speed)
         for (std::int64_t k = geo.ec_ptr[e]; k < geo.ec_ptr[e + 1]; ++k)
         {
-            const Vec3 u = vec3(in.u_cell, geo.ec_cell[k]);
-            for (int i = 0; i < nf; ++i) aef[i] = std::max(aef[i], std::abs(dot(u, m[i])));
+            const Id c = geo.ec_cell[k];
+            const Vec3 u = vec3(in.u_cell, c);
+            const double cw = in.c_wave_cell ? in.c_wave_cell[c] : 0.0;
+            for (int i = 0; i < nf; ++i) aef[i] = std::max(aef[i], std::abs(dot(u, m[i])) + cw);
         }
         // Weights corrected so that a uniform B gives no upwind term:  sum_f omega_f q_f = 0, omega = w (1 - q.lambda).
         // The constraint lives in the 2-D plane normal to the edge (a component along the edge, present on warped faces,

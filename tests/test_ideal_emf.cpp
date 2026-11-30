@@ -345,6 +345,65 @@ void test_parallel(const char *name, const Mesh &m, MPI_Comm comm)
     CHECK(gerr < 1e-12 * std::max(sc, 1.0));
     CHECK(gdiv < 1e-13);
 }
+// ---------------------------------------------------------------- (5) c_wave_cell in UCT: uniform B vanishes, stagnant staggered perturbation damps
+void test_c_wave_uct(const char *name, const Mesh &m)
+{
+    LocalMesh lm = serial_local(m);
+    Geometry geo = compute_geometry(lm.mesh);
+    const CellComplex &cx = lm.mesh.cx;
+    const Vec3 b0(0.4, -0.9, 0.6);
+    std::vector<double> Phi_u(cx.n_faces()), Bc_u(3 * static_cast<std::size_t>(cx.n_cells()));
+    for (Id f = 0; f < cx.n_faces(); ++f) Phi_u[f] = dot(b0, geo.face_area[f]);
+    for (Id c = 0; c < cx.n_cells(); ++c) { Bc_u[3 * c] = b0.x; Bc_u[3 * c + 1] = b0.y; Bc_u[3 * c + 2] = b0.z; }
+    std::vector<double> u0(3 * static_cast<std::size_t>(cx.n_cells()), 0.0);
+    std::mt19937 rng(17);
+    std::uniform_real_distribution<double> Ucw(0.5, 5.0);
+    std::vector<double> cw(cx.n_cells());
+    for (double &v : cw) v = Ucw(rng);
+
+    comm::Exchanger ex(MPI_COMM_SELF, lm);
+    EdgeEMF emf(lm, geo, ex);
+    std::vector<double> E(cx.n_edges(), 0.0);
+    emf.begin(E.data());
+    IdealInputs in;
+    in.u_cell = u0.data(); in.B_cell_tot = Bc_u.data(); in.B_cell_ind = Bc_u.data();
+    in.phi_tot = Phi_u.data(); in.phi_ind = Phi_u.data(); in.c_wave_cell = cw.data();
+    add_ideal_emf(lm, geo, in, IdealParams(), E.data());
+    emf.finish(E.data());
+    double emax = 0;
+    for (Id e = 0; e < cx.n_edges(); ++e) if (interior_edge(cx, geo, e)) emax = std::max(emax, std::abs(E[e]));
+    std::printf("[%s] c_wave_cell UCT uniform B (u=0): max |E_int| = %.2e\n", name, emax);
+    CHECK(emax < 1e-12);
+
+    // Random divergence-free flux with u = 0: c_wave_cell must damp it while preserving div(B) = 0
+    std::uniform_real_distribution<double> Ua(-1.0, 1.0);
+    std::vector<double> A(cx.n_edges(), 0.0);
+    for (Id e = 0; e < cx.n_edges(); ++e) if (interior_edge(cx, geo, e)) A[e] = Ua(rng);
+    std::vector<double> Phi = d1_of(cx, A);
+    auto norm2 = [](const std::vector<double> &v) { double s = 0; for (double x : v) s += x * x; return s; };
+    const double n0 = norm2(Phi);
+    const auto active = active_faces(cx);
+    std::vector<double> Bc(3 * static_cast<std::size_t>(cx.n_cells()));
+    std::fill(cw.begin(), cw.end(), 2.0);
+    for (int s = 0; s < 5; ++s)
+    {
+        const auto Bv = reconstruct_cell_vector(cx, geo, Phi.data(), cx.n_cells());
+        for (Id c = 0; c < cx.n_cells(); ++c) { Bc[3 * c] = Bv[c].x; Bc[3 * c + 1] = Bv[c].y; Bc[3 * c + 2] = Bv[c].z; }
+        emf.begin(E.data());
+        IdealInputs in2;
+        in2.u_cell = u0.data(); in2.B_cell_tot = Bc.data(); in2.B_cell_ind = Bc.data();
+        in2.phi_tot = Phi.data(); in2.phi_ind = Phi.data(); in2.c_wave_cell = cw.data();
+        add_ideal_emf(lm, geo, in2, IdealParams(), E.data());
+        for (Id e = 0; e < cx.n_edges(); ++e) if (!interior_edge(cx, geo, e)) E[e] = 0.0;
+        emf.finish(E.data());
+        faraday_update(cx, active, E.data(), Phi.data(), 0.02);
+    }
+    const double n1 = norm2(Phi);
+    const double dmax = div_b(cx, Phi.data()).max_rel;
+    std::printf("[%s] c_wave_cell UCT damping (u=0): ||Phi||^2 %.4f -> %.4f, divB=%.2e\n", name, n0, n1, dmax);
+    CHECK(n1 < 0.9 * n0);
+    CHECK(dmax < 1e-13);
+}
 } // namespace
 
 int main(int argc, char **argv)
@@ -382,6 +441,8 @@ int main(int argc, char **argv)
         std::printf("[shell] mean relative error of uniform u x B: %.2e -> %.2e -> %.2e on halving h\n", c[0], c[1], c[2]);
         CHECK(c[1] < 0.65 * c[0] && c[2] < 0.65 * c[1]); // consistent: first order in the face warp
         for (int nw : {3, 5, 6, 8}) test_uniform(("wheel" + std::to_string(nw)).c_str(), make_wheel(nw, 3), true);
+        test_c_wave_uct("box", box);
+        test_c_wave_uct("hanging", hang);
     }
     test_parallel("hanging", hang, MPI_COMM_WORLD);
     test_parallel("shell", shell, MPI_COMM_WORLD);
